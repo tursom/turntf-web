@@ -73,7 +73,7 @@ export function ChatWindow({ messages, target, onSend, connected, statusText, hi
 
   return (
     <div style={{ display: "flex", flexDirection: "column", height: "100%", minHeight: 0, minWidth: 0 }}>
-      <div style={{ display: "flex", alignItems: "center", gap: 8, padding: "12px 16px", borderBottom: "1px solid #f0f0f0", background: "#fff", fontWeight: 600, flexShrink: 0 }}>
+      <div className="chat-panel-header" style={{ display: "flex", alignItems: "center", gap: 8, padding: "12px 16px", fontWeight: 600, flexShrink: 0 }}>
         {onBack && <Tooltip title="返回会话列表"><Button aria-label="返回会话列表" icon={<ArrowLeftOutlined />} onClick={onBack} /></Tooltip>}
         <Typography.Text strong style={{ minWidth: 0, overflowWrap: "anywhere" }}>{getUserDisplayName(target)}</Typography.Text>
         {!connected && <Typography.Text type="secondary" style={{ fontSize: 12, flexShrink: 0 }}>(离线)</Typography.Text>}
@@ -94,7 +94,8 @@ export function ChatWindow({ messages, target, onSend, connected, statusText, hi
           nearBottom.current = isNearBottom(element.scrollHeight, element.scrollTop, element.clientHeight);
           if (nearBottom.current) setUnread(0);
         }}
-        style={{ flex: 1, minHeight: 0, overflow: "auto", overflowAnchor: "none", padding: "12px 0", background: "#f0f2f5" }}
+        className="chat-messages-area"
+        style={{ flex: 1, minHeight: 0, overflow: "auto", overflowAnchor: "none", padding: "12px 0" }}
       >
         {messages.length === 0 && historyStatus === "success" ? (
           <Empty description="暂无消息" style={{ marginTop: 60 }} />
@@ -104,8 +105,8 @@ export function ChatWindow({ messages, target, onSend, connected, statusText, hi
           ))
         )}
       </div>
-      {unread > 0 && <div style={{ textAlign: "center", padding: 4, background: "#f0f2f5" }}><Button icon={<ArrowDownOutlined />} onClick={() => scrollToBottom()}>{unread} 条新消息</Button></div>}
-      <div style={{ padding: "12px 16px", background: "#fff", borderTop: "1px solid #f0f0f0", flexShrink: 0 }}>
+      {unread > 0 && <div className="chat-messages-area" style={{ textAlign: "center", padding: 4 }}><Button icon={<ArrowDownOutlined />} onClick={() => scrollToBottom()}>{unread} 条新消息</Button></div>}
+      <div className="chat-panel-footer" style={{ padding: "12px 16px", flexShrink: 0 }}>
         {sendError && <Alert type="error" showIcon message={`发送失败：${sendError}`} style={{ marginBottom: 8 }} />}
         <MessageInput onSend={onSend} disabled={!connected} text={draft} onTextChange={onDraftChange} sending={sending} />
       </div>

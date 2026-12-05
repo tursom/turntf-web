@@ -1,14 +1,23 @@
 import { useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
-import { Form, Input, Button, Card, Typography, Segmented, message } from "antd";
-import { UserOutlined, LockOutlined, NumberOutlined, IdcardOutlined } from "@ant-design/icons";
+import { Form, Input, Button, Card, Typography, Segmented, Tooltip, message } from "antd";
+import {
+  UserOutlined,
+  LockOutlined,
+  NumberOutlined,
+  IdcardOutlined,
+  SunOutlined,
+  MoonOutlined,
+} from "@ant-design/icons";
 import { useAuth } from "@/hooks/useAuth";
+import { useTheme } from "@/context/ThemeContext";
 import type { LoginResult } from "@/types";
 
 const { Title, Text } = Typography;
 
 export function LoginPage() {
   const { login, loginByLoginName } = useAuth();
+  const { isDark, toggleMode } = useTheme();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const [form] = Form.useForm();
@@ -49,22 +58,33 @@ export function LoginPage() {
   };
 
   return (
-    <div
-      style={{
-        minHeight: "100dvh",
-        padding: 16,
-        display: "flex",
-        justifyContent: "center",
-        alignItems: "center",
-        background: "#f6f7f8",
-      }}
-    >
-      <Card style={{ width: "100%", maxWidth: 400 }}>
-        <div style={{ textAlign: "center", marginBottom: 32 }}>
-          <Title level={2} style={{ marginBottom: 4 }}>
+    <div className="login-page">
+      <div className="login-theme-toggle">
+        <Tooltip title={isDark ? "切换为浅色模式" : "切换为暗色模式"}>
+          <Button
+            type="text"
+            shape="circle"
+            icon={isDark ? <SunOutlined /> : <MoonOutlined />}
+            aria-label={isDark ? "切换为浅色模式" : "切换为暗色模式"}
+            onClick={toggleMode}
+          />
+        </Tooltip>
+      </div>
+
+      <Card className="login-card" styles={{ body: { padding: "36px 32px 28px" } }}>
+        <div className="login-brand">
+          <div className="login-brand-icon" aria-hidden="true">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none">
+              <rect x="3" y="3" width="8" height="8" rx="2.2" fill="currentColor" opacity="0.95" />
+              <rect x="13" y="3" width="8" height="8" rx="2.2" fill="currentColor" opacity="0.45" />
+              <rect x="3" y="13" width="8" height="8" rx="2.2" fill="currentColor" opacity="0.45" />
+              <rect x="13" y="13" width="8" height="8" rx="2.2" fill="currentColor" opacity="0.95" />
+            </svg>
+          </div>
+          <Title level={3} style={{ margin: "12px 0 4px" }}>
             turntf
           </Title>
-          <Text type="secondary">分布式通知服务管理平台</Text>
+          <Text type="secondary">分布式通知服务管理与运维平台</Text>
         </div>
 
         <Segmented
@@ -82,27 +102,27 @@ export function LoginPage() {
           style={{ marginBottom: 24 }}
         />
 
-        <Form form={form} layout="vertical" onFinish={onFinish} size="large" disabled={submitting}>
+        <Form form={form} layout="vertical" onFinish={onFinish} size="large" disabled={submitting} requiredMark={false}>
           {loginMode === "id" ? (
-            <>
-              <Form.Item name="nodeId" initialValue="1" rules={[{ required: true, message: "请输入节点 ID" }]}>
-                <Input prefix={<NumberOutlined />} aria-label="节点 ID" inputMode="numeric" placeholder="节点 ID (默认 1)" />
+            <div className="login-id-grid">
+              <Form.Item name="nodeId" label="节点 ID" initialValue="1" rules={[{ required: true, message: "请输入节点 ID" }]}>
+                <Input prefix={<NumberOutlined />} aria-label="节点 ID" inputMode="numeric" placeholder="默认 1" />
               </Form.Item>
-              <Form.Item name="userId" initialValue="1" rules={[{ required: true, message: "请输入用户 ID" }]}>
-                <Input prefix={<UserOutlined />} aria-label="用户 ID" inputMode="numeric" placeholder="用户 ID (默认 1)" />
+              <Form.Item name="userId" label="用户 ID" initialValue="1" rules={[{ required: true, message: "请输入用户 ID" }]}>
+                <Input prefix={<UserOutlined />} aria-label="用户 ID" inputMode="numeric" placeholder="默认 1" />
               </Form.Item>
-            </>
+            </div>
           ) : (
-            <Form.Item name="loginName" rules={[{ required: true, message: "请输入登录名" }]}>
-              <Input prefix={<IdcardOutlined />} aria-label="登录名" autoComplete="username" placeholder="登录名" />
+            <Form.Item name="loginName" label="登录名" rules={[{ required: true, message: "请输入登录名" }]}>
+              <Input prefix={<IdcardOutlined />} aria-label="登录名" autoComplete="username" placeholder="请输入登录名" />
             </Form.Item>
           )}
-          <Form.Item name="password" rules={[{ required: true, message: "请输入密码" }]}>
-            <Input.Password prefix={<LockOutlined />} aria-label="密码" autoComplete="current-password" placeholder="密码" />
+          <Form.Item name="password" label="密码" rules={[{ required: true, message: "请输入密码" }]}>
+            <Input.Password prefix={<LockOutlined />} aria-label="密码" autoComplete="current-password" placeholder="请输入密码" />
           </Form.Item>
-          <Form.Item>
-            <Button type="primary" htmlType="submit" block loading={submitting}>
-              登录
+          <Form.Item style={{ marginBottom: 4, marginTop: 8 }}>
+            <Button type="primary" htmlType="submit" block loading={submitting} style={{ height: 42, fontWeight: 500 }}>
+              登录控制台
             </Button>
           </Form.Item>
         </Form>

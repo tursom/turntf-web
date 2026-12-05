@@ -73,8 +73,8 @@ function ChatWorkspace() {
   const all = mergeMessages([...session.history].reverse(), liveMessages, session.sent);
 
   return (
-    <Layout style={{ height: narrow ? "calc(100dvh - 56px - 24px)" : "calc(100dvh - 56px - 48px)", minWidth: 0, background: "#fff", borderRadius: 8, overflow: "hidden" }}>
-      <Layout.Sider width={narrow ? "100%" : 280} style={{ display: narrow && selectedTarget ? "none" : undefined, background: "#fff", borderRight: "1px solid #f0f0f0" }}>
+    <Layout className="chat-shell" style={{ height: narrow ? "calc(100dvh - 56px - 24px)" : "calc(100dvh - 56px - 48px)" }}>
+      <Layout.Sider width={narrow ? "100%" : 280} className="chat-sider" style={{ display: narrow && selectedTarget ? "none" : undefined }}>
         <ConversationList onSelect={handleSelect} selectedTarget={selectedTarget} />
       </Layout.Sider>
       <Layout.Content style={{ display: narrow && !selectedTarget ? "none" : undefined, minWidth: 0, minHeight: 0 }}>

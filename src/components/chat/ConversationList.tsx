@@ -104,7 +104,7 @@ export function ConversationList({ onSelect, selectedTarget }: Props) {
 
   return (
     <div style={{ display: "flex", flexDirection: "column", height: "100%" }}>
-      <div style={{ padding: "12px", borderBottom: "1px solid #f0f0f0" }}>
+      <div className="chat-panel-header" style={{ padding: "12px" }}>
         <Space style={{ width: "100%", justifyContent: "space-between" }}>
           <Typography.Text strong style={{ fontSize: 16 }}>会话</Typography.Text>
           <Badge status={connected ? "success" : "error"} text={connected ? "在线" : "离线"} />
@@ -127,7 +127,7 @@ export function ConversationList({ onSelect, selectedTarget }: Props) {
           const key = `${c.target.nodeId}:${c.target.userId}`;
           const selected = selectedTarget ? `${selectedTarget.nodeId}:${selectedTarget.userId}` === key : false;
           return (
-            <div onClick={() => onSelect(c.target)} style={{ padding: "10px 12px", cursor: "pointer", background: selected ? "#e6f4ff" : "transparent", borderBottom: "1px solid #f5f5f5" }}>
+            <div onClick={() => onSelect(c.target)} className={selected ? "chat-conv-item chat-conv-item-selected" : "chat-conv-item"}>
               <Space>
                 {c.isChannel ? <TeamOutlined /> : <UserOutlined />}
                 <div>
@@ -141,7 +141,7 @@ export function ConversationList({ onSelect, selectedTarget }: Props) {
         }} />
       )}
       </div>
-      <div style={{ padding: "8px 12px", borderTop: "1px solid #f0f0f0" }}>
+      <div className="chat-panel-footer" style={{ padding: "8px 12px" }}>
         <Button type="dashed" icon={<PlusOutlined />} block onClick={() => setPickerOpen(true)}>新会话</Button>
       </div>
       <ContactPicker open={pickerOpen} onClose={() => setPickerOpen(false)} onSelect={handleNew} />

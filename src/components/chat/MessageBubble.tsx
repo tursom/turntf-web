@@ -19,11 +19,7 @@ export function MessageBubble({ message, isOwn, showSender }: Props) {
           {message.sender ? getUserDisplayName(message.sender) : "系统"}
         </Typography.Text>
       )}
-      <div style={{
-        maxWidth: "70%", padding: "8px 14px", borderRadius: 12,
-        background: isOwn ? "#1677ff" : "#fff", color: isOwn ? "#fff" : "#000",
-        boxShadow: "0 1px 2px rgba(0,0,0,0.08)", wordBreak: "break-word", whiteSpace: "pre-wrap",
-      }}>
+      <div className={isOwn ? "chat-bubble chat-bubble-own" : "chat-bubble chat-bubble-other"}>
         {bodyText}
       </div>
       <Typography.Text type="secondary" style={{ fontSize: 11, marginTop: 2 }}>
