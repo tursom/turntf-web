@@ -1,6 +1,13 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Alert, Button, Card, Empty, Input, Select, Space, Spin, Table, Tabs, Tag, Typography } from "antd";
-import { ExperimentOutlined, SearchOutlined, TeamOutlined } from "@ant-design/icons";
+import {
+  CloseOutlined,
+  ExperimentOutlined,
+  HomeOutlined,
+  NodeIndexOutlined,
+  SearchOutlined,
+  TeamOutlined,
+} from "@ant-design/icons";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useAuth } from "@/hooks/useAuth";
 import { listClusterNodes, listNodeLoggedInUsers } from "@/api/cluster";
@@ -30,6 +37,8 @@ export function ClusterPage() {
   const [perspectiveId, setPerspectiveId] = useState<string | null>(null);
   const [probeTarget, setProbeTarget] = useState<string | null>(null);
   const [probe, setProbe] = useState<(ProbeResult & { startedAt: number }) | null>(null);
+  const [topologyDetailTab, setTopologyDetailTab] = useState("routes");
+  const topologySectionRef = useRef<HTMLDivElement>(null);
 
   const nodesQuery = useQuery({
     queryKey: ["clusterNodes"],
@@ -130,6 +139,35 @@ export function ClusterPage() {
   const isCurrentUser = (record: LoggedInUser): boolean =>
     user !== null && record.nodeId === user.nodeId && record.userId === user.userId;
 
+  const switchPerspective = (nodeId: string) => {
+    setPerspectiveId(nodeId === localId ? null : nodeId);
+    setProbe(null);
+    probeMutation.reset();
+    setProbeTarget((current) => (current === nodeId ? null : current));
+  };
+
+  const launchProbe = (targetNodeId: string) => {
+    if (!topologyQuery.data || !targetNodeId || probeMutation.isPending) return;
+    if (targetNodeId === topologyQuery.data.nodeId) return;
+    setProbeTarget(targetNodeId);
+    setProbe(null);
+    probeMutation.mutate({
+      source: topologyQuery.data.nodeId,
+      target: targetNodeId,
+    });
+  };
+
+  const clearProbe = () => {
+    setProbe(null);
+    probeMutation.reset();
+  };
+
+  const viewNodeOnlineUsers = (nodeId: string) => {
+    setSelectedNodeId(nodeId);
+    setUserSearch("");
+    setActiveTab("onlineUsers");
+  };
+
   return (
     <div style={{ minWidth: 0 }}>
       <PageHeader
@@ -216,9 +254,7 @@ export function ClusterPage() {
                               icon={<ExperimentOutlined />}
                               onClick={() => {
                                 const nodeIdStr = idToStr(record.nodeId);
-                                setPerspectiveId(nodeIdStr === localId ? null : nodeIdStr);
-                                setProbe(null);
-                                probeMutation.reset();
+                                switchPerspective(nodeIdStr);
                                 setActiveTab("topology");
                               }}
                             >
@@ -326,39 +362,50 @@ export function ClusterPage() {
                     key: "topology",
                     label: "拓扑与成本",
                     children: (
-                      <div>
+                      <div ref={topologySectionRef}>
                         <Card size="small" className="topology-control-card">
                           <div className="topology-controls-grid">
                             <div className="topology-perspective">
                               <Typography.Text strong>节点视角</Typography.Text>
                               <Select
+                                showSearch
+                                optionFilterProp="label"
                                 aria-label="选择节点视角"
                                 value={viewingRemote ? perspectiveId : localId}
                                 placeholder="选择节点"
                                 loading={localTopologyQuery.isLoading}
                                 disabled={probeMutation.isPending}
-                                style={{ minWidth: 220, maxWidth: "100%" }}
+                                style={{ minWidth: 230, maxWidth: "100%" }}
                                 options={perspectiveOptions}
-                                onChange={(value) => {
-                                  setPerspectiveId(value === localId ? null : value);
-                                  setProbe(null);
-                                  probeMutation.reset();
-                                }}
+                                onChange={switchPerspective}
                               />
+                              {viewingRemote && localId && (
+                                <Button
+                                  size="small"
+                                  icon={<HomeOutlined />}
+                                  disabled={probeMutation.isPending}
+                                  onClick={() => switchPerspective(localId)}
+                                >
+                                  返回入口
+                                </Button>
+                              )}
                             </div>
 
                             <div className="trace-search">
                               <Typography.Text strong>瞬时消息路由探测</Typography.Text>
                               <Select
+                                showSearch
+                                allowClear
+                                optionFilterProp="label"
                                 aria-label="探测目标节点"
-                                placeholder="目标节点"
+                                placeholder="选择目标节点"
                                 value={probeTarget}
-                                onChange={setProbeTarget}
+                                onChange={(value) => setProbeTarget(value ?? null)}
                                 disabled={probeMutation.isPending}
                                 options={perspectiveOptions.filter(
                                   (option) => option.value !== topologyQuery.data?.nodeId,
                                 )}
-                                style={{ minWidth: 200, maxWidth: "100%" }}
+                                style={{ minWidth: 210, maxWidth: "100%" }}
                               />
                               <Button
                                 type="primary"
@@ -370,12 +417,7 @@ export function ClusterPage() {
                                   probeTarget === topologyQuery.data.nodeId
                                 }
                                 onClick={() => {
-                                  if (!topologyQuery.data || !probeTarget || probeMutation.isPending) return;
-                                  setProbe(null);
-                                  probeMutation.mutate({
-                                    source: topologyQuery.data.nodeId,
-                                    target: probeTarget,
-                                  });
+                                  if (probeTarget) launchProbe(probeTarget);
                                 }}
                               >
                                 发起探测
@@ -399,6 +441,8 @@ export function ClusterPage() {
                           <Alert
                             type="error"
                             showIcon
+                            closable
+                            onClose={() => probeMutation.reset()}
                             style={{ marginBottom: 12 }}
                             message={
                               probeMutation.error instanceof Error
@@ -410,28 +454,62 @@ export function ClusterPage() {
 
                         {probe && (
                           <div className="trace-run-status">
-                            <Typography.Text>
-                              探测 ID：<code className="mono">{probe.traceId}</code>
-                            </Typography.Text>
-                            <Tag
-                              color={
-                                probeReached
-                                  ? "success"
+                            <div className="trace-run-meta">
+                              <Tag color="blue" bordered={false} style={{ margin: 0 }}>
+                                节点 {probe.sourceNodeId} → 节点 {probe.targetNodeId}
+                              </Tag>
+                              <Tag
+                                style={{ margin: 0 }}
+                                color={
+                                  probeReached
+                                    ? "success"
+                                    : probe.status === "failed"
+                                      ? "error"
+                                      : probeExpired
+                                        ? "warning"
+                                        : "processing"
+                                }
+                              >
+                                {probeReached
+                                  ? "目标已观测到达"
                                   : probe.status === "failed"
-                                    ? "error"
+                                    ? "发起失败"
                                     : probeExpired
-                                      ? "warning"
-                                      : "processing"
-                              }
-                            >
-                              {probeReached
-                                ? "目标已观测到达"
-                                : probe.status === "failed"
-                                  ? "发起失败"
-                                  : probeExpired
-                                    ? "未确认到达"
-                                    : "探测中"}
-                            </Tag>
+                                      ? "未确认到达"
+                                      : "探测中"}
+                              </Tag>
+                              <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+                                探测 ID：
+                                <Typography.Text copyable={{ text: probe.traceId }} className="mono" style={{ fontSize: 12 }}>
+                                  {probe.traceId}
+                                </Typography.Text>
+                              </Typography.Text>
+                              {traceQuery.data && (
+                                <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+                                  已记录 {traceQuery.data.events.length} 条事件
+                                </Typography.Text>
+                              )}
+                            </div>
+                            <Space size={6}>
+                              {traceQuery.data && (
+                                <Button
+                                  size="small"
+                                  type="link"
+                                  icon={<NodeIndexOutlined />}
+                                  onClick={() => {
+                                    setTopologyDetailTab("trace");
+                                    topologySectionRef.current
+                                      ?.querySelector(".topology-detail-tabs")
+                                      ?.scrollIntoView({ behavior: "smooth", block: "start" });
+                                  }}
+                                >
+                                  查看轨迹详情
+                                </Button>
+                              )}
+                              <Button size="small" type="text" icon={<CloseOutlined />} onClick={clearProbe}>
+                                清除
+                              </Button>
+                            </Space>
                           </div>
                         )}
 
@@ -455,9 +533,15 @@ export function ClusterPage() {
                             trace={
                               probe?.traceId === traceQuery.data?.traceId ? traceQuery.data : undefined
                             }
+                            onSwitchPerspective={switchPerspective}
+                            onProbeNode={launchProbe}
+                            onViewOnlineUsers={viewNodeOnlineUsers}
+                            probePending={probeMutation.isPending}
+                            detailTab={topologyDetailTab}
+                            onDetailTabChange={setTopologyDetailTab}
                           />
                         )}
-                        {probe && traceQuery.data && <TracePanel trace={traceQuery.data} />}
+                        {!topologyQuery.data && probe && traceQuery.data && <TracePanel trace={traceQuery.data} />}
                         {topologyQuery.isLoading && (
                           <div style={{ textAlign: "center", padding: 32 }}>
                             <Spin />

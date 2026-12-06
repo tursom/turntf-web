@@ -42,4 +42,65 @@ describe("getTopologyStatus", () => {
     expect((await getTopologyStatus("token", "2")).nodeId).toBe("2");
     expect(fetchMock).toHaveBeenCalledWith("/ui-api/topology/2", { headers: { Authorization: "Bearer token" } });
   });
+
+  it("parses mesh adjacencies, TCP metrics, capabilities and node settings", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue(
+        new Response(`{
+          "node_id": 1,
+          "mesh": {
+            "enabled": true,
+            "forwarding_enabled": true,
+            "bridge_enabled": false,
+            "node_fee_weight": 50,
+            "topology_generation": 12,
+            "transport_capabilities": [{
+              "transport": "tcp_mtls",
+              "inbound_enabled": true,
+              "outbound_enabled": false,
+              "advertised_endpoints": ["10.0.0.1:9000"]
+            }],
+            "adjacencies": [{
+              "remote_node_id": 9223372036854775800,
+              "transport": "tcp_mtls",
+              "inbound": true,
+              "established": true,
+              "rtt_ms": 18,
+              "jitter_ms": 3,
+              "probe_interval_ms": 5000,
+              "tcp": {
+                "congestion": "bbr",
+                "rtt_us": 18200,
+                "min_rtt_us": 16000,
+                "segs_out": 1000,
+                "total_retrans": 2
+              }
+            }],
+            "routes": []
+          },
+          "peers": []
+        }`),
+      ),
+    );
+    const result = await getTopologyStatus("token");
+    expect(result.forwardingEnabled).toBe(true);
+    expect(result.bridgeEnabled).toBe(false);
+    expect(result.nodeFeeWeight).toBe("50");
+    expect(result.transportCapabilities).toHaveLength(1);
+    expect(result.transportCapabilities?.[0]).toMatchObject({
+      transport: "tcp_mtls",
+      inboundEnabled: true,
+      outboundEnabled: false,
+    });
+    expect(result.adjacencies?.[0]).toMatchObject({
+      remoteNodeId: "9223372036854775800",
+      transport: "tcp_mtls",
+      inbound: true,
+      established: true,
+      rttMs: 18,
+      jitterMs: 3,
+      tcp: { congestion: "bbr", minRttUs: 16000, segsOut: 1000, totalRetrans: 2 },
+    });
+  });
 });
