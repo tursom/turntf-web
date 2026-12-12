@@ -3,6 +3,8 @@ export const ROLES = {
   Admin: "admin",
   SuperAdmin: "super_admin",
   Channel: "channel",
+  Broadcast: "broadcast",
+  Node: "node",
 } as const;
 
 export function isAdminRole(role: string): boolean {
@@ -13,6 +15,7 @@ export const ROUTES = {
   Login: "/login",
   Chat: "/chat",
   Contacts: "/contacts",
+  ChannelManage: "/channels/:nodeId/:userId",
   Settings: "/settings",
   AdminDashboard: "/admin",
   AdminUsers: "/admin/users",

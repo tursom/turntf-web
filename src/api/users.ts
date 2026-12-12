@@ -1,5 +1,18 @@
-import type { User } from "@/types";
-import { hashedPassword, parseJson } from "@tursom/turntf-web-sdk";
+import {
+  hashedPassword,
+  parseJson,
+  SystemUserMetadataKey,
+  type Attachment,
+  type AttachmentType,
+  type BlacklistEntry,
+  type HTTPUpsertUserMetadataRequest,
+  type HTTPUserMetadata,
+  type HTTPUserMetadataScanResult,
+  type ListUsersRequest,
+  type ScanUserMetadataRequest,
+  type User,
+  type UserRef,
+} from "@tursom/turntf-web-sdk";
 import { jsonToBytes } from "@/utils/text";
 import { getApiUrl, getHTTPClient } from "./client";
 import { wrappedFetch } from "./fetchWrapper";
@@ -11,8 +24,17 @@ function authHeaders(token: string): Record<string, string> {
   };
 }
 
-export async function listUsers(token: string): Promise<User[]> {
-  const resp = await wrappedFetch(`${getApiUrl()}/users`, { headers: authHeaders(token) });
+export async function listUsers(token: string, filter?: ListUsersRequest): Promise<User[]> {
+  const params = new URLSearchParams();
+  const name = filter?.name?.trim();
+  if (name) {
+    params.set("name", name);
+  }
+  if (filter?.uid && (filter.uid.nodeId !== "0" || filter.uid.userId !== "0")) {
+    params.set("uid", `${filter.uid.nodeId}:${filter.uid.userId}`);
+  }
+  const suffix = params.size > 0 ? `?${params.toString()}` : "";
+  const resp = await wrappedFetch(`${getApiUrl()}/users${suffix}`, { headers: authHeaders(token) });
   if (!resp.ok) throw new Error(await resp.text());
   const data = parseJson(await resp.text()) as Record<string, unknown>[] | { items?: Record<string, unknown>[] };
   const items = Array.isArray(data) ? data : (data.items ?? []);
@@ -23,15 +45,21 @@ export async function getUser(token: string, nodeId: string, userId: string): Pr
   return getHTTPClient().getUser(token, { nodeId, userId });
 }
 
-export async function createUser(
-  token: string,
-  req: { username: string; password?: string; role: string; loginName?: string }
-): Promise<User> {
+export interface CreateUserInput {
+  username: string;
+  password?: string;
+  role: string;
+  loginName?: string;
+  profileJson?: Uint8Array;
+}
+
+export async function createUser(token: string, req: CreateUserInput): Promise<User> {
   return getHTTPClient().createUser(token, {
     username: req.username,
     password: req.password ? hashedPassword(req.password) : undefined,
     role: req.role,
     loginName: req.loginName,
+    profileJson: req.profileJson,
   });
 }
 
@@ -64,6 +92,88 @@ export async function deleteUser(
   userId: string
 ): Promise<void> {
   await getHTTPClient().deleteUser(token, { nodeId, userId });
+}
+
+export async function listUserAttachments(
+  token: string,
+  owner: UserRef,
+  attachmentType?: AttachmentType
+): Promise<Attachment[]> {
+  return getHTTPClient().listAttachments(token, owner, attachmentType);
+}
+
+export async function upsertUserAttachment(
+  token: string,
+  owner: UserRef,
+  subject: UserRef,
+  attachmentType: AttachmentType,
+  configJson?: Uint8Array
+): Promise<Attachment> {
+  return getHTTPClient().upsertAttachment(token, owner, subject, attachmentType, configJson);
+}
+
+export async function deleteUserAttachment(
+  token: string,
+  owner: UserRef,
+  subject: UserRef,
+  attachmentType: AttachmentType
+): Promise<Attachment> {
+  return getHTTPClient().deleteAttachment(token, owner, subject, attachmentType);
+}
+
+export async function listBlockedUsers(token: string, owner: UserRef): Promise<BlacklistEntry[]> {
+  return getHTTPClient().listBlockedUsers(token, owner);
+}
+
+export async function blockUser(token: string, owner: UserRef, blocked: UserRef): Promise<BlacklistEntry> {
+  return getHTTPClient().blockUser(token, owner, blocked);
+}
+
+export async function unblockUser(token: string, owner: UserRef, blocked: UserRef): Promise<BlacklistEntry> {
+  return getHTTPClient().unblockUser(token, owner, blocked);
+}
+
+export async function scanUserMetadata(
+  token: string,
+  owner: UserRef,
+  request: ScanUserMetadataRequest = {}
+): Promise<HTTPUserMetadataScanResult> {
+  return getHTTPClient().scanUserMetadata(token, owner, request);
+}
+
+export async function getUserMetadata(
+  token: string,
+  owner: UserRef,
+  key: string
+): Promise<HTTPUserMetadata> {
+  return getHTTPClient().getUserMetadata(token, owner, key);
+}
+
+export async function upsertUserMetadata(
+  token: string,
+  owner: UserRef,
+  key: string,
+  request: HTTPUpsertUserMetadataRequest
+): Promise<HTTPUserMetadata> {
+  return getHTTPClient().upsertUserMetadata(token, owner, key, request);
+}
+
+export async function deleteUserMetadata(
+  token: string,
+  owner: UserRef,
+  key: string
+): Promise<HTTPUserMetadata> {
+  return getHTTPClient().deleteUserMetadata(token, owner, key);
+}
+
+export async function setVisibleToOthers(
+  token: string,
+  owner: UserRef,
+  visible: boolean
+): Promise<HTTPUserMetadata> {
+  return upsertUserMetadata(token, owner, SystemUserMetadataKey.VisibleToOthers, {
+    typedValue: { kind: "bool", boolValue: visible },
+  });
 }
 
 function mapUserFromHttp(value: Record<string, unknown>): User {

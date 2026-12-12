@@ -1,12 +1,25 @@
+export {
+  AttachmentType,
+  SystemUserMetadataKey,
+} from "@tursom/turntf-web-sdk";
+
 export type {
+  Attachment,
+  BlacklistEntry,
   ClusterNode,
   Event,
+  HTTPUpsertUserMetadataRequest,
+  HTTPUserMetadata,
+  HTTPUserMetadataScanResult,
+  HTTPUserMetadataTypedValue,
+  ListUsersRequest,
   LoggedInUser,
   Message,
   OperationsStatus,
+  ScanUserMetadataRequest,
   Subscription,
   User,
-  UserRef
+  UserRef,
 } from "@tursom/turntf-web-sdk";
 
 export interface AuthUser {

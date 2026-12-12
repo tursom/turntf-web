@@ -34,6 +34,9 @@ function resolveRouteMeta(pathname: string): BreadcrumbMeta {
   if (pathname === "/admin/metrics") return { group: "系统运维", title: "系统指标" };
   if (pathname.startsWith("/chat")) return { group: "工作空间", title: "聊天" };
   if (pathname === "/contacts") return { group: "工作空间", title: "联系人" };
+  if (pathname.startsWith("/channels/")) {
+    return { group: "工作空间", parentPath: "/contacts", parentTitle: "联系人", title: "频道管理" };
+  }
   if (pathname === "/raft") return { group: "工作空间", title: "Raft 数据库" };
   if (pathname === "/settings") return { group: "账户", title: "个人设置" };
   return { group: "turntf", title: "控制台" };
@@ -44,6 +47,8 @@ const ROLE_LABELS: Record<string, string> = {
   admin: "管理员",
   user: "用户",
   channel: "频道",
+  broadcast: "广播",
+  node: "节点",
 };
 
 export function Header({

@@ -90,9 +90,11 @@ export function Sidebar({
   const selectedKey =
     location.pathname.startsWith("/admin/users") || location.pathname.startsWith("/admin/messages")
       ? "/admin/users"
-      : location.pathname.startsWith("/chat")
-        ? "/chat"
-        : location.pathname;
+      : location.pathname.startsWith("/channels/")
+        ? "/contacts"
+        : location.pathname.startsWith("/chat")
+          ? "/chat"
+          : location.pathname;
 
   const menu = (
     <Menu

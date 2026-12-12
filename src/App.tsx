@@ -10,6 +10,7 @@ import { AdminRoute } from "@/components/common/AdminRoute";
 import { LoginPage } from "@/pages/LoginPage";
 import { ChatPage } from "@/pages/ChatPage";
 import { ContactsPage } from "@/pages/ContactsPage";
+import { ChannelManagePage } from "@/pages/ChannelManagePage";
 import { SettingsPage } from "@/pages/SettingsPage";
 import { DashboardPage } from "@/pages/DashboardPage";
 import { UserListPage } from "@/pages/UserListPage";
@@ -44,6 +45,7 @@ export default function App() {
                       <Route path="/chat" element={<ChatPage />} />
                       <Route path="/chat/:nodeId/:userId" element={<ChatPage />} />
                       <Route path="/contacts" element={<ContactsPage />} />
+                      <Route path="/channels/:nodeId/:userId" element={<ChannelManagePage />} />
                       <Route path="/raft" element={<RaftDatabasePage />} />
                       <Route path="/settings" element={<SettingsPage />} />
                       <Route path="/admin/cluster" element={<ClusterPage />} />

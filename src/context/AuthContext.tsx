@@ -5,6 +5,7 @@ import { isAdminRole, STORAGE_KEYS } from "@/utils/constants";
 import { clearAuthSession, readAuthSession, storeAuthSession } from "@/utils/authStorage";
 import { onUnauthorized } from "@/utils/authEvents";
 import { login as apiLogin, loginByLoginName as apiLoginByLoginName } from "@/api/auth";
+import { getUser } from "@/api/users";
 import {
   clearRealtimePassword,
   createRealtimePassword,
@@ -25,6 +26,8 @@ export interface AuthContextValue extends AuthState {
   login: (nodeId: string, userId: string, password: string) => Promise<LoginResult>;
   loginByLoginName: (loginName: string, password: string) => Promise<LoginResult>;
   logout: () => void;
+  updateCurrentUser: (patch: Partial<AuthUser>) => void;
+  refreshCurrentUser: () => Promise<AuthUser | null>;
   refreshRealtimePassword: (password: string) => void;
   realtimeCredentialAvailable: boolean;
   realtimeCredentialVersion: number;
@@ -108,6 +111,33 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     []
   );
 
+  const updateCurrentUser = useCallback((patch: Partial<AuthUser>) => {
+    setState((prev) => {
+      if (!prev.token || !prev.user) return prev;
+      const nextUser: AuthUser = { ...prev.user, ...patch };
+      storeAuthSession(prev.token, nextUser);
+      return {
+        ...prev,
+        user: nextUser,
+        isAdmin: isAdminRole(nextUser.role),
+      };
+    });
+  }, []);
+
+  const refreshCurrentUser = useCallback(async (): Promise<AuthUser | null> => {
+    if (!state.token || !state.user) return null;
+    const latest = await getUser(state.token, state.user.nodeId, state.user.userId);
+    const nextUser: AuthUser = {
+      nodeId: latest.nodeId,
+      userId: latest.userId,
+      username: latest.username,
+      loginName: latest.loginName,
+      role: latest.role,
+    };
+    updateCurrentUser(nextUser);
+    return nextUser;
+  }, [state.token, state.user, updateCurrentUser]);
+
   const refreshRealtimePassword = useCallback((password: string) => {
     storeRealtimePassword(createRealtimePassword(password));
     setRealtimeCredentialVersion((value) => value + 1);
@@ -119,11 +149,22 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       login,
       loginByLoginName,
       logout,
+      updateCurrentUser,
+      refreshCurrentUser,
       refreshRealtimePassword,
       realtimeCredentialAvailable: hasRealtimePassword(),
       realtimeCredentialVersion,
     }),
-    [state, login, loginByLoginName, logout, refreshRealtimePassword, realtimeCredentialVersion]
+    [
+      state,
+      login,
+      loginByLoginName,
+      logout,
+      updateCurrentUser,
+      refreshCurrentUser,
+      refreshRealtimePassword,
+      realtimeCredentialVersion,
+    ]
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

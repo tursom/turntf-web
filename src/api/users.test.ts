@@ -1,6 +1,17 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { getUser, listUsers } from "./users";
-import { decodeText } from "@/utils/text";
+import { AttachmentType, SystemUserMetadataKey } from "@/types";
+import {
+  blockUser,
+  createUser,
+  getUser,
+  listBlockedUsers,
+  listUserAttachments,
+  listUsers,
+  scanUserMetadata,
+  setVisibleToOthers,
+  updateUser,
+} from "./users";
+import { decodeText, encodeText } from "@/utils/text";
 
 const nodeId = "54062570162229324";
 const userId = "9223372036854775807";
@@ -78,5 +89,146 @@ describe("user list HTTP precision", () => {
   it("rejects malformed JSON", async () => {
     mockResponse("{broken");
     await expect(listUsers("test-token")).rejects.toThrow();
+  });
+
+  it("supports name and uid filters on listUsers", async () => {
+    const fetchMock = mockResponse(`[${rawUser}]`);
+    await listUsers("test-token", { name: "Alice", uid: { nodeId, userId } });
+    const url = String(fetchMock.mock.calls[0][0]);
+    expect(url).toContain("/users?");
+    expect(url).toContain("name=Alice");
+    expect(url).toContain(`uid=${encodeURIComponent(`${nodeId}:${userId}`)}`);
+  });
+});
+
+describe("user profile, attachments, blacklist and metadata API", () => {
+  it("sends profileJson in createUser and updateUser including loginName clearing", async () => {
+    const fetchMock = mockResponse(rawUser, 201);
+    fetchMock.mockResolvedValueOnce(new Response(rawUser, { status: 200 }));
+
+    await createUser("test-token", {
+      username: "alice",
+      password: "secret",
+      role: "user",
+      loginName: "alice.login",
+      profileJson: encodeText('{"display_name":"Alice"}'),
+    });
+    const createBody = JSON.parse(String(fetchMock.mock.calls[0][1]?.body));
+    expect(createBody).toMatchObject({
+      username: "alice",
+      password: "secret",
+      role: "user",
+      login_name: "alice.login",
+      profile: { display_name: "Alice" },
+    });
+
+    await updateUser("test-token", nodeId, userId, {
+      loginName: "",
+      profileJson: encodeText('{"display_name":"Alice 2"}'),
+    });
+    const updateBody = JSON.parse(String(fetchMock.mock.calls[1][1]?.body));
+    expect(updateBody).toEqual({
+      login_name: "",
+      profile: { display_name: "Alice 2" },
+    });
+  });
+
+  it("lists attachments and manages blacklist and metadata", async () => {
+    const fetchMock = mockResponse(
+      JSON.stringify({
+        items: [
+          {
+            owner: { node_id: nodeId, user_id: userId },
+            subject: { node_id: "1", user_id: "1001" },
+            attachment_type: "channel_manager",
+            config_json: {},
+            attached_at: "1000-0",
+            origin_node_id: "1",
+          },
+        ],
+        count: 1,
+      })
+    );
+    fetchMock.mockResolvedValueOnce(
+      new Response(
+        JSON.stringify({
+          owner: { node_id: nodeId, user_id: userId },
+          subject: { node_id: "1", user_id: "1002" },
+          attachment_type: "user_blacklist",
+          config_json: {},
+          attached_at: "1001-0",
+          origin_node_id: "1",
+        }),
+        { status: 201 }
+      )
+    );
+    fetchMock.mockResolvedValueOnce(
+      new Response(
+        JSON.stringify({
+          items: [
+            {
+              owner: { node_id: nodeId, user_id: userId },
+              subject: { node_id: "1", user_id: "1002" },
+              attachment_type: "user_blacklist",
+              config_json: {},
+              attached_at: "1001-0",
+              origin_node_id: "1",
+            },
+          ],
+          count: 1,
+        })
+      )
+    );
+    fetchMock.mockResolvedValueOnce(
+      new Response(
+        JSON.stringify({
+          owner: { node_id: nodeId, user_id: userId },
+          key: SystemUserMetadataKey.VisibleToOthers,
+          value: "ZmFsc2U=",
+          typed_value: { kind: "bool", bool_value: false },
+          updated_at: "1002-0",
+          origin_node_id: "1",
+        }),
+        { status: 200 }
+      )
+    );
+    fetchMock.mockResolvedValueOnce(
+      new Response(
+        JSON.stringify({
+          items: [
+            {
+              owner: { node_id: nodeId, user_id: userId },
+              key: SystemUserMetadataKey.VisibleToOthers,
+              value: "ZmFsc2U=",
+              typed_value: { kind: "bool", bool_value: false },
+              updated_at: "1002-0",
+              origin_node_id: "1",
+            },
+          ],
+          count: 1,
+          next_after: "",
+        })
+      )
+    );
+
+    const managers = await listUserAttachments(
+      "test-token",
+      { nodeId, userId },
+      AttachmentType.ChannelManager
+    );
+    expect(managers).toHaveLength(1);
+    expect(managers[0].attachmentType).toBe(AttachmentType.ChannelManager);
+
+    const blocked = await blockUser("test-token", { nodeId, userId }, { nodeId: "1", userId: "1002" });
+    expect(blocked.blocked).toEqual({ nodeId: "1", userId: "1002" });
+
+    const blacklist = await listBlockedUsers("test-token", { nodeId, userId });
+    expect(blacklist).toHaveLength(1);
+
+    const vis = await setVisibleToOthers("test-token", { nodeId, userId }, false);
+    expect(vis.typedValue).toEqual({ kind: "bool", boolValue: false });
+
+    const scanned = await scanUserMetadata("test-token", { nodeId, userId }, { prefix: "system." });
+    expect(scanned.items[0].key).toBe(SystemUserMetadataKey.VisibleToOthers);
   });
 });

@@ -23,8 +23,14 @@ export function ContactPicker({ open, onClose, onSelect }: Props) {
     setLoading(true);
     try {
       const all = await listUsers(token);
+      const q = value.trim().toLowerCase();
       setUsers(
-        all.filter((candidate) => candidate.username.toLowerCase().includes(value.toLowerCase()))
+        all.filter(
+          (candidate) =>
+            candidate.username.toLowerCase().includes(q) ||
+            resolveDisplayName(candidate).toLowerCase().includes(q) ||
+            `${candidate.nodeId}:${candidate.userId}`.includes(q)
+        )
       );
     } catch { message.error("搜索用户失败"); }
     finally { setLoading(false); }
